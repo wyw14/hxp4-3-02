@@ -7,7 +7,9 @@ import type {
   CurvePoint,
   BackgroundStar,
   LevelData,
-  ConnectionErrorInfo
+  ConnectionErrorInfo,
+  ErrorCategory,
+  VerifyResult
 } from './types';
 import { Renderer } from './renderer';
 import { getLevel, verifyEdge } from './api';
@@ -182,7 +184,7 @@ export class Game {
   private generateErrorInfo(
     startAnchor: AnchorPoint,
     endAnchor: AnchorPoint,
-    result: { isHarmonic: boolean; isDefinedEdge: boolean }
+    result: VerifyResult
   ): ConnectionErrorInfo {
     const fromName = startAnchor.name ?? startAnchor.id;
     const toName = endAnchor.name ?? endAnchor.id;
@@ -191,27 +193,63 @@ export class Game {
     const isDefinedEdge = result.isDefinedEdge;
     const isHarmonic = result.isHarmonic;
 
+    let category: ErrorCategory;
+    if (!isDefinedEdge && !isHarmonic) {
+      category = 'both';
+    } else if (!isDefinedEdge) {
+      category = 'harmonic-only';
+    } else {
+      category = 'edge-only';
+    }
+
+    let actualRatioText: string;
+    if (result.ratio) {
+      actualRatioText = `${result.ratio[0]}:${result.ratio[1]}（严格整数倍）`;
+    } else if (result.actualRatio) {
+      actualRatioText = `${result.actualRatio[0]}:${result.actualRatio[1]}（非整数倍，仅简单比）`;
+    } else {
+      actualRatioText = `无简单整数比`;
+    }
+
+    let expectedRatioText: string | null = null;
+    if (result.expectedRatio) {
+      expectedRatioText = `${result.expectedRatio[0]}:${result.expectedRatio[1]}`;
+    }
+
     let reason: string;
     let detail: string;
 
-    if (!isDefinedEdge && !isHarmonic) {
+    if (category === 'both') {
       reason = '两者都不满足';
-      detail = `「${fromName}」(${fromFreq.toFixed(1)}Hz) 与「${toName}」(${toFreq.toFixed(1)}Hz) 之间既不是预设的星脉连接，频率也不成整数倍关系`;
-    } else if (!isDefinedEdge) {
+      detail =
+        `「${fromName}」(${fromFreq.toFixed(1)}Hz) 与「${toName}」(${toFreq.toFixed(1)}Hz) ` +
+        `之间不存在预设星脉，且频率不成严格整数倍关系（实际比 ${actualRatioText}）。` +
+        `星脉规则：必须是预设星脉，且一颗星频率是另一颗的整数倍（如 2:1、3:1）。`;
+    } else if (category === 'harmonic-only') {
       reason = '不是预设星脉';
-      detail = `「${fromName}」(${fromFreq.toFixed(1)}Hz) 与「${toName}」(${toFreq.toFixed(1)}Hz) 的频率虽成倍数关系，但它们之间没有预设的星脉连接`;
+      detail =
+        `「${fromName}」(${fromFreq.toFixed(1)}Hz) 与「${toName}」(${toFreq.toFixed(1)}Hz) ` +
+        `频率满足整数倍（${actualRatioText}），但二者之间没有预设的星脉连接。` +
+        `请寻找神话生物轮廓上相邻的恒星进行连接。`;
     } else {
-      reason = '频率不成整数倍';
-      detail = `「${fromName}」(${fromFreq.toFixed(1)}Hz) 与「${toName}」(${toFreq.toFixed(1)}Hz) 虽是预设星脉，但频率不成整数倍关系`;
+      reason = '频率不成严格整数倍';
+      detail =
+        `「${fromName}」(${fromFreq.toFixed(1)}Hz) 与「${toName}」(${toFreq.toFixed(1)}Hz) ` +
+        `虽为预设星脉，但频率不满足严格整数倍。` +
+        `实际比为 ${actualRatioText}${expectedRatioText ? `，预设期望比为 ${expectedRatioText}:1` : ''}。` +
+        `只有一颗星频率是另一颗的整数倍（如 2:1、3:1）才能建立星脉共振。`;
     }
 
     return {
+      category,
       isDefinedEdge,
       isHarmonic,
       fromName,
       toName,
       fromFrequency: fromFreq,
       toFrequency: toFreq,
+      actualRatioText,
+      expectedRatioText,
       reason,
       detail
     };
@@ -265,10 +303,7 @@ export class Game {
         };
 
         if (!result.valid && endAnchor) {
-          const errorInfo = this.generateErrorInfo(startAnchor, endAnchor, {
-            isHarmonic: result.isHarmonic,
-            isDefinedEdge: result.isDefinedEdge
-          });
+          const errorInfo = this.generateErrorInfo(startAnchor, endAnchor, result);
           connection.errorInfo = errorInfo;
         }
 

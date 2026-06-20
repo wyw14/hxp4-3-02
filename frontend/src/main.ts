@@ -45,15 +45,19 @@ function showConnectionError(info: ConnectionErrorInfo): void {
   let icon = '';
   let titleColorClass = '';
 
-  if (!info.isDefinedEdge && !info.isHarmonic) {
-    icon = '⛔';
-    titleColorClass = 'error-title-both';
-  } else if (!info.isDefinedEdge) {
-    icon = '🔗';
-    titleColorClass = 'error-title-edge';
-  } else {
-    icon = '📊';
-    titleColorClass = 'error-title-harmonic';
+  switch (info.category) {
+    case 'both':
+      icon = '⛔';
+      titleColorClass = 'error-title-both';
+      break;
+    case 'harmonic-only':
+      icon = '🔗';
+      titleColorClass = 'error-title-edge';
+      break;
+    case 'edge-only':
+      icon = '📊';
+      titleColorClass = 'error-title-harmonic';
+      break;
   }
 
   hintTitleEl.className = `title ${titleColorClass}`;

@@ -59,13 +59,18 @@ export interface Connection {
   errorInfo?: ConnectionErrorInfo;
 }
 
+export type ErrorCategory = 'both' | 'edge-only' | 'harmonic-only';
+
 export interface ConnectionErrorInfo {
+  category: ErrorCategory;
   isDefinedEdge: boolean;
   isHarmonic: boolean;
   fromName: string;
   toName: string;
   fromFrequency: number;
   toFrequency: number;
+  actualRatioText: string;
+  expectedRatioText: string | null;
   reason: string;
   detail: string;
 }
@@ -98,4 +103,9 @@ export interface VerifyResult {
   isDefinedEdge: boolean;
   frequencies?: Record<string, number>;
   ratio?: [number, number] | null;
+  actualRatio?: [number, number] | null;
+  expectedRatio?: [number, number] | null;
+  names?: Record<string, string>;
+  fromId?: string;
+  toId?: string;
 }

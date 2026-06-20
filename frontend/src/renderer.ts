@@ -280,16 +280,22 @@ export class Renderer {
     const bob = Math.sin(time * 3) * 3;
     const labelY = avgY - 30 + bob;
 
-    const badgeColor = info.isDefinedEdge
-      ? info.isHarmonic
-        ? { r: 100, g: 100, b: 100 }
-        : { r: 255, g: 107, b: 107 }
-      : info.isHarmonic
-        ? { r: 255, g: 165, b: 0 }
-        : { r: 255, g: 60, b: 60 };
+    let badgeColor: { r: number; g: number; b: number };
+    switch (info.category) {
+      case 'both':
+        badgeColor = { r: 255, g: 60, b: 60 };
+        break;
+      case 'harmonic-only':
+        badgeColor = { r: 255, g: 165, b: 0 };
+        break;
+      case 'edge-only':
+        badgeColor = { r: 255, g: 107, b: 107 };
+        break;
+    }
 
     const badgeText = `✗ ${info.reason}`;
     const freqText = `${info.fromName} ${info.fromFrequency.toFixed(1)}Hz ⇔ ${info.toName} ${info.toFrequency.toFixed(1)}Hz`;
+    const ratioText = `比例: ${info.actualRatioText}${info.expectedRatioText ? ` | 期望: ${info.expectedRatioText}:1` : ''}`;
 
     this.ctx.save();
     this.ctx.textAlign = 'center';
@@ -299,9 +305,10 @@ export class Renderer {
 
     this.ctx.font = '11px monospace';
     const freqWidth = this.ctx.measureText(freqText).width + 16;
+    const ratioWidth = this.ctx.measureText(ratioText).width + 16;
 
-    const totalWidth = Math.max(badgeWidth, freqWidth);
-    const totalHeight = 46;
+    const totalWidth = Math.max(badgeWidth, freqWidth, ratioWidth);
+    const totalHeight = 62;
     const labelX = avgX;
     const labelTop = labelY - totalHeight;
 
@@ -341,6 +348,10 @@ export class Renderer {
     this.ctx.font = '11px monospace';
     this.ctx.fillStyle = `rgba(200, 180, 220, ${0.9 * opacity})`;
     this.ctx.fillText(freqText, labelX, labelTop + 36);
+
+    this.ctx.font = '10px monospace';
+    this.ctx.fillStyle = `rgba(170, 150, 190, ${0.85 * opacity})`;
+    this.ctx.fillText(ratioText, labelX, labelTop + 52);
 
     this.ctx.restore();
   }
