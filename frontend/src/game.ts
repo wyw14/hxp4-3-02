@@ -6,7 +6,8 @@ import type {
   ScreenPoint,
   CurvePoint,
   BackgroundStar,
-  LevelData
+  LevelData,
+  ConnectionErrorInfo
 } from './types';
 import { Renderer } from './renderer';
 import { getLevel, verifyEdge } from './api';
@@ -34,6 +35,7 @@ export class Game {
   private onLevelChange?: (level: LevelData) => void;
   private onProgressChange?: (current: number, total: number) => void;
   private onComplete?: (desc: string) => void;
+  private onConnectionError?: (errorInfo: ConnectionErrorInfo) => void;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -70,10 +72,12 @@ export class Game {
     onLevelChange?: (level: LevelData) => void;
     onProgressChange?: (current: number, total: number) => void;
     onComplete?: (desc: string) => void;
+    onConnectionError?: (errorInfo: ConnectionErrorInfo) => void;
   }): void {
     this.onLevelChange = callbacks.onLevelChange;
     this.onProgressChange = callbacks.onProgressChange;
     this.onComplete = callbacks.onComplete;
+    this.onConnectionError = callbacks.onConnectionError;
   }
 
   private resize(): void {
@@ -175,6 +179,44 @@ export class Game {
     }
   }
 
+  private generateErrorInfo(
+    startAnchor: AnchorPoint,
+    endAnchor: AnchorPoint,
+    result: { isHarmonic: boolean; isDefinedEdge: boolean }
+  ): ConnectionErrorInfo {
+    const fromName = startAnchor.name ?? startAnchor.id;
+    const toName = endAnchor.name ?? endAnchor.id;
+    const fromFreq = startAnchor.frequency;
+    const toFreq = endAnchor.frequency;
+    const isDefinedEdge = result.isDefinedEdge;
+    const isHarmonic = result.isHarmonic;
+
+    let reason: string;
+    let detail: string;
+
+    if (!isDefinedEdge && !isHarmonic) {
+      reason = '两者都不满足';
+      detail = `「${fromName}」(${fromFreq.toFixed(1)}Hz) 与「${toName}」(${toFreq.toFixed(1)}Hz) 之间既不是预设的星脉连接，频率也不成整数倍关系`;
+    } else if (!isDefinedEdge) {
+      reason = '不是预设星脉';
+      detail = `「${fromName}」(${fromFreq.toFixed(1)}Hz) 与「${toName}」(${toFreq.toFixed(1)}Hz) 的频率虽成倍数关系，但它们之间没有预设的星脉连接`;
+    } else {
+      reason = '频率不成整数倍';
+      detail = `「${fromName}」(${fromFreq.toFixed(1)}Hz) 与「${toName}」(${toFreq.toFixed(1)}Hz) 虽是预设星脉，但频率不成整数倍关系`;
+    }
+
+    return {
+      isDefinedEdge,
+      isHarmonic,
+      fromName,
+      toName,
+      fromFrequency: fromFreq,
+      toFrequency: toFreq,
+      reason,
+      detail
+    };
+  }
+
   private async handleMouseUp(): Promise<void> {
     if (!this.state.drawState.isDrawing || !this.state.levelData) {
       this.state.drawState = this.createEmptyDrawState();
@@ -222,6 +264,14 @@ export class Game {
           glowIntensity: 0
         };
 
+        if (!result.valid && endAnchor) {
+          const errorInfo = this.generateErrorInfo(startAnchor, endAnchor, {
+            isHarmonic: result.isHarmonic,
+            isDefinedEdge: result.isDefinedEdge
+          });
+          connection.errorInfo = errorInfo;
+        }
+
         this.state.connections.push(connection);
         this.animateConnection(connection);
 
@@ -229,6 +279,9 @@ export class Game {
           this.state.completedEdges.add(edgeKey);
           this.checkCompletion();
         } else {
+          if (connection.errorInfo) {
+            this.onConnectionError?.(connection.errorInfo);
+          }
           setTimeout(() => {
             this.removeConnection(startId, endId);
           }, 1500);

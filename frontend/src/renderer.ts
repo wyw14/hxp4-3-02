@@ -3,7 +3,8 @@ import type {
   AnchorPoint,
   Connection,
   ScreenPoint,
-  CurvePoint
+  CurvePoint,
+  ConnectionErrorInfo
 } from './types';
 import { rotatePoint } from './utils';
 
@@ -254,8 +255,94 @@ export class Renderer {
         }
       } else {
         this.drawCurve(conn.curve, '#ff6b6b', 2, opacity * 0.6, false);
+
+        if (conn.errorInfo && conn.curve.length >= 2) {
+          this.drawConnectionErrorLabel(conn, opacity, time);
+        }
       }
     }
+  }
+
+  private drawConnectionErrorLabel(
+    conn: Connection,
+    opacity: number,
+    time: number
+  ): void {
+    const info: ConnectionErrorInfo = conn.errorInfo!;
+    const midIdx = Math.floor(conn.curve.length / 2);
+    const midPt = conn.curve[midIdx];
+    const prevPt = conn.curve[Math.max(0, midIdx - 1)];
+    const nextPt = conn.curve[Math.min(conn.curve.length - 1, midIdx + 1)];
+
+    const avgX = (prevPt.x + midPt.x + nextPt.x) / 3;
+    const avgY = (prevPt.y + midPt.y + nextPt.y) / 3;
+
+    const bob = Math.sin(time * 3) * 3;
+    const labelY = avgY - 30 + bob;
+
+    const badgeColor = info.isDefinedEdge
+      ? info.isHarmonic
+        ? { r: 100, g: 100, b: 100 }
+        : { r: 255, g: 107, b: 107 }
+      : info.isHarmonic
+        ? { r: 255, g: 165, b: 0 }
+        : { r: 255, g: 60, b: 60 };
+
+    const badgeText = `✗ ${info.reason}`;
+    const freqText = `${info.fromName} ${info.fromFrequency.toFixed(1)}Hz ⇔ ${info.toName} ${info.toFrequency.toFixed(1)}Hz`;
+
+    this.ctx.save();
+    this.ctx.textAlign = 'center';
+
+    this.ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+    const badgeWidth = this.ctx.measureText(badgeText).width + 20;
+
+    this.ctx.font = '11px monospace';
+    const freqWidth = this.ctx.measureText(freqText).width + 16;
+
+    const totalWidth = Math.max(badgeWidth, freqWidth);
+    const totalHeight = 46;
+    const labelX = avgX;
+    const labelTop = labelY - totalHeight;
+
+    this.ctx.beginPath();
+    const r = 8;
+    this.ctx.moveTo(labelX - totalWidth / 2 + r, labelTop);
+    this.ctx.lineTo(labelX + totalWidth / 2 - r, labelTop);
+    this.ctx.quadraticCurveTo(labelX + totalWidth / 2, labelTop, labelX + totalWidth / 2, labelTop + r);
+    this.ctx.lineTo(labelX + totalWidth / 2, labelTop + totalHeight - r);
+    this.ctx.quadraticCurveTo(labelX + totalWidth / 2, labelTop + totalHeight, labelX + totalWidth / 2 - r, labelTop + totalHeight);
+    this.ctx.lineTo(labelX - totalWidth / 2 + r, labelTop + totalHeight);
+    this.ctx.quadraticCurveTo(labelX - totalWidth / 2, labelTop + totalHeight, labelX - totalWidth / 2, labelTop + totalHeight - r);
+    this.ctx.lineTo(labelX - totalWidth / 2, labelTop + r);
+    this.ctx.quadraticCurveTo(labelX - totalWidth / 2, labelTop, labelX - totalWidth / 2 + r, labelTop);
+    this.ctx.closePath();
+
+    this.ctx.fillStyle = `rgba(15, 10, 15, ${0.9 * opacity})`;
+    this.ctx.fill();
+    this.ctx.strokeStyle = `rgba(${badgeColor.r}, ${badgeColor.g}, ${badgeColor.b}, ${0.8 * opacity})`;
+    this.ctx.lineWidth = 1.5;
+    this.ctx.stroke();
+
+    this.ctx.beginPath();
+    this.ctx.moveTo(labelX, labelTop + totalHeight);
+    this.ctx.lineTo(labelX - 6, labelTop + totalHeight + 6);
+    this.ctx.lineTo(labelX + 6, labelTop + totalHeight + 6);
+    this.ctx.closePath();
+    this.ctx.fillStyle = `rgba(15, 10, 15, ${0.9 * opacity})`;
+    this.ctx.fill();
+    this.ctx.strokeStyle = `rgba(${badgeColor.r}, ${badgeColor.g}, ${badgeColor.b}, ${0.8 * opacity})`;
+    this.ctx.stroke();
+
+    this.ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+    this.ctx.fillStyle = `rgba(${badgeColor.r}, ${badgeColor.g}, ${badgeColor.b}, ${opacity})`;
+    this.ctx.fillText(badgeText, labelX, labelTop + 18);
+
+    this.ctx.font = '11px monospace';
+    this.ctx.fillStyle = `rgba(200, 180, 220, ${0.9 * opacity})`;
+    this.ctx.fillText(freqText, labelX, labelTop + 36);
+
+    this.ctx.restore();
   }
 
   drawCurrentPath(

@@ -56,6 +56,18 @@ export interface Connection {
   valid: boolean;
   opacity: number;
   glowIntensity: number;
+  errorInfo?: ConnectionErrorInfo;
+}
+
+export interface ConnectionErrorInfo {
+  isDefinedEdge: boolean;
+  isHarmonic: boolean;
+  fromName: string;
+  toName: string;
+  fromFrequency: number;
+  toFrequency: number;
+  reason: string;
+  detail: string;
 }
 
 export interface DrawState {

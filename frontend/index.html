@@ -55,6 +55,33 @@
         font-weight: bold;
         color: #a0c4ff;
         margin-bottom: 8px;
+        transition: color 0.3s ease;
+      }
+      #hint-box.error {
+        border-color: rgba(255, 107, 107, 0.6);
+        background: rgba(40, 10, 15, 0.75);
+        animation: errorShake 0.5s ease;
+      }
+      @keyframes errorShake {
+        0%, 100% { transform: translateX(-50%); }
+        15% { transform: translateX(calc(-50% - 8px)); }
+        30% { transform: translateX(calc(-50% + 8px)); }
+        45% { transform: translateX(calc(-50% - 6px)); }
+        60% { transform: translateX(calc(-50% + 6px)); }
+        75% { transform: translateX(calc(-50% - 3px)); }
+        90% { transform: translateX(calc(-50% + 3px)); }
+      }
+      #hint-box .title.error-title-both {
+        color: #ff3c3c;
+        text-shadow: 0 0 12px rgba(255, 60, 60, 0.6);
+      }
+      #hint-box .title.error-title-edge {
+        color: #ffa500;
+        text-shadow: 0 0 12px rgba(255, 165, 0, 0.5);
+      }
+      #hint-box .title.error-title-harmonic {
+        color: #ff6b6b;
+        text-shadow: 0 0 12px rgba(255, 107, 107, 0.5);
       }
       #progress-bar {
         top: 20px;
